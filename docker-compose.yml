@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: kera
+      POSTGRES_USER: kera
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kera_change_me}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  runner:
+    build: ./runner
+    environment:
+      RUNNER_SHARED_SECRET: ${RUNNER_SHARED_SECRET}
+      BOT_MEMORY_LIMIT: 256m
+      BOT_CPUS: "0.50"
+      BOT_PIDS_LIMIT: "64"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    expose:
+      - "8090"
+    restart: unless-stopped
+    # Keep this service on a private Docker network; do not publish its port.
+
+  web:
+    build: ./app
+    env_file: .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      RUNNER_URL: http://runner:8090
+    ports:
+      - "8000:8000"
+    volumes:
+      - ${BOT_HOST_PATH:-/opt/kera-xcanx/data/bots}:/data/bots
+    depends_on:
+      - db
+      - runner
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
